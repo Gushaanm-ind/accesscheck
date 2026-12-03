@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Accessibility audit in one scan</p>
+  <h1>Find the barriers in a page, then fix them</h1>
+  <p class="lede">
+    Enter a website address, paste HTML or upload a file. The checker runs WCAG 2.2 checks
+    for alternative text, colour contrast, form labels and heading structure, explains every
+    finding with the exact element, and turns the result into a prioritised score.
+  </p>
+</section>
+
+<div class="grid">
+  <section class="card scanner" aria-labelledby="scanner-title">
+    <h2 id="scanner-title">Scan a page</h2>
+
+    <form method="post" action="{{ url_for('scan') }}" enctype="multipart/form-data" id="scan-form">
+      <div class="tabs" role="tablist" aria-label="Page source">
+        <button type="button" class="tab{{ ' is-active' if active_tab == 'url' else '' }}" role="tab"
+                aria-selected="{{ 'true' if active_tab == 'url' else 'false' }}" data-tab="url">Scan a URL</button>
+        <button type="button" class="tab{{ ' is-active' if active_tab == 'paste' else '' }}" role="tab"
+                aria-selected="{{ 'true' if active_tab == 'paste' else 'false' }}" data-tab="paste">Paste HTML</button>
+        <button type="button" class="tab{{ ' is-active' if active_tab == 'upload' else '' }}" role="tab"
+                aria-selected="{{ 'true' if active_tab == 'upload' else 'false' }}" data-tab="upload">Upload .html file</button>
+      </div>
+
+      <div class="tab-panel{{ ' is-hidden' if active_tab != 'url' else '' }}" data-panel="url">
+        <label class="field-label" for="url-input">Website address</label>
+        <input type="text" id="url-input" name="url" placeholder="https://example.com/page"
+               value="{{ url_value }}" spellcheck="false" autocapitalize="off"
+               autocomplete="url" inputmode="url" aria-describedby="url-hint">
+        <p class="hint" id="url-hint">
+          The page is downloaded and analysed, never executed. HTML pages only, up to 2 MB.
+          Your own local server works too (for example <code>http://127.0.0.1:3000</code>).
+          If this field is filled it is used instead of the other tabs.
+        </p>
+      </div>
+
+      <div class="tab-panel{{ ' is-hidden' if active_tab != 'paste' else '' }}" data-panel="paste">
+        <label class="field-label" for="html-input">HTML source</label>
+        <textarea id="html-input" name="html" spellcheck="false" autocomplete="off"
+                  placeholder="&lt;!doctype html&gt;&#10;&lt;html&gt;&#10;  &lt;body&gt;&#10;    &lt;h1&gt;My page&lt;/h1&gt;&#10;    &lt;img src=&quot;hero.jpg&quot;&gt;&#10;  &lt;/body&gt;&#10;&lt;/html&gt;">{{ html_value }}</textarea>
+        <p class="hint">The full document is best. Fragments work too - missing <code>&lt;html lang&gt;</code> and <code>&lt;title&gt;</code> are then reported.</p>
+      </div>
+
+      <div class="tab-panel{{ ' is-hidden' if active_tab != 'upload' else '' }}" data-panel="upload">
+        <label class="field-label" for="file-input">HTML file</label>
+        <input type="file" id="file-input" name="file" accept=".html,.htm,text/html"
+               aria-describedby="file-hint">
+        <p class="hint" id="file-hint">Only <code>.html</code> or <code>.htm</code>, up to {{ max_kb }} KB. If a file is chosen it is scanned instead of the pasted text.</p>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Run accessibility scan</button>
+        <button type="button" class="btn btn-ghost" id="load-sample">Load sample page</button>
+        <button type="button" class="btn btn-ghost" id="refresh-preview">Refresh preview</button>
+      </div>
+    </form>
+
+    <div class="preview-block">
+      <div class="preview-head">
+        <h3>Preview</h3>
+        <span class="badge">sandboxed &middot; scripts disabled</span>
+      </div>
+      <iframe id="preview" title="Rendered preview of the HTML being checked" sandbox></iframe>
+      <p class="hint">The preview is rendered in a sandbox with scripts blocked, so pasted JavaScript cannot run.</p>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="card">
+      <h2>What gets checked</h2>
+      <ul class="checklist">
+        <li><strong>Images and alt text</strong><span>Missing, empty-in-a-link and unhelpful alternatives.</span></li>
+        <li><strong>Colour contrast</strong><span>WCAG AA ratios (4.5:1 normal, 3:1 large) from real colours.</span></li>
+        <li><strong>Form labels</strong><span>label, aria-label, aria-labelledby and placeholder-only fields.</span></li>
+        <li><strong>Heading structure</strong><span>Missing or repeated h1, skipped levels, empty headings.</span></li>
+        <li><strong>Document semantics</strong><span>lang, title, link and button names, tabindex, tables, frames.</span></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>How the score works</h2>
+      <p class="muted">
+        Every rule is scored on the share of applicable elements that pass. Category scores
+        are averaged, then weighted: images 25, contrast 25, forms 20, headings 15,
+        semantics 15. The weighting and every rule score are shown on the report.
+      </p>
+      <p class="tiny">Automated checks find only part of the real barriers. A 100 is not a
+        WCAG certificate.</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="report-head">
+  <div>
+    <p class="eyebrow">Demonstration</p>
+    <h1>Before and after: the same page, fixed</h1>
+    <p class="lede">Both scores below come from a fresh scan of the two sample files in
+      <code>samples/</code>. Nothing is pre-computed: fix the HTML and the number moves.</p>
+  </div>
+  <div class="report-actions">
+    <a class="btn btn-ghost" href="{{ url_for('index') }}">Scan your own page</a>
+  </div>
+</section>
+
+<div class="compare">
+  <section class="card compare-card">
+    <p class="eyebrow">Before</p>
+    <div class="compare-score">
+      <strong class="tone-bad">{{ demo.before.score }}</strong>
+      <span class="muted">/100 &middot; {{ demo.before.grade.label }}</span>
+    </div>
+    <ul class="plain small">
+      <li>{{ demo.before.issue_rules }} rules triggered</li>
+      <li>{{ demo.before.issue_elements }} elements flagged</li>
+      <li>{{ demo.before.severity_counts.critical }} critical &middot; {{ demo.before.severity_counts.serious }} serious</li>
+      <li>{{ demo.before.checks_passed }}/{{ demo.before.checks_run }} checks passed</li>
+    </ul>
+    <a class="btn btn-ghost" href="{{ url_for('sample', name='before') }}" target="_blank" rel="noopener">Open the before page</a>
+  </section>
+
+  <div class="arrow" aria-hidden="true">&rarr;</div>
+
+  <section class="card compare-card">
+    <p class="eyebrow">After</p>
+    <div class="compare-score">
+      <strong class="tone-good">{{ demo.after.score }}</strong>
+      <span class="muted">/100 &middot; {{ demo.after.grade.label }}</span>
+    </div>
+    <ul class="plain small">
+      <li>{{ demo.after.issue_rules }} rules triggered</li>
+      <li>{{ demo.after.issue_elements }} elements flagged</li>
+      <li>{{ demo.after.severity_counts.critical }} critical &middot; {{ demo.after.severity_counts.serious }} serious</li>
+      <li>{{ demo.after.checks_passed }}/{{ demo.after.checks_run }} checks passed</li>
+    </ul>
+    <a class="btn btn-ghost" href="{{ url_for('sample', name='after') }}" target="_blank" rel="noopener">Open the after page</a>
+  </section>
+</div>
+
+<section class="delta-banner">
+  <strong>+{{ demo.delta }} points</strong>
+  <span>{{ demo.resolved|length }} issue{{ '' if demo.resolved|length == 1 else 's' }} resolved by real HTML and CSS changes.</span>
+</section>
+
+<section class="card" aria-labelledby="resolved-title">
+  <h2 id="resolved-title">What changed</h2>
+  {% if demo.resolved %}
+  <table class="table">
+    <caption class="sr-only">Issues fixed between the before and after sample</caption>
+    <thead>
+      <tr><th scope="col">Issue</th><th scope="col">Category</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Fix applied</th></tr>
+    </thead>
+    <tbody>
+      {% for item in demo.resolved %}
+      <tr>
+        <td><span class="chip sev-{{ item.severity }}">{{ item.severity }}</span> {{ item.title }}</td>
+        <td>{{ item.category }}</td>
+        <td>{{ item.was }} element{{ '' if item.was == 1 else 's' }}</td>
+        <td>{{ item.now if item.now is defined else 0 }}</td>
+        <td class="small">{{ item.fixed_by }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No difference detected between the two samples.</p>
+  {% endif %}
+
+  {% if demo.remaining %}
+  <h3>Still flagged in the fixed page</h3>
+  <ul class="plain small">
+    {% for item in demo.remaining %}<li>{{ item.title }} &middot; {{ item.count }} element{{ '' if item.count == 1 else 's' }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="compare-preview-title">
+  <h2 id="compare-preview-title">Side by side</h2>
+  <div class="preview-pair">
+    <div>
+      <h3>Before</h3>
+      <iframe src="{{ url_for('sample', name='before') }}" title="The accessibility sample page before fixes" sandbox></iframe>
+    </div>
+    <div>
+      <h3>After</h3>
+      <iframe src="{{ url_for('sample', name='after') }}" title="The accessibility sample page after fixes" sandbox></iframe>
+    </div>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="demo-steps">
+  <h2 id="demo-steps">Run the demonstration live</h2>
+  <ol class="method">
+    <li>On this page, show the before score and the four categories with findings.</li>
+    <li>Open the before page and point at the grey text, the images and the unlabelled fields.</li>
+    <li>Open the after page and show the same regions fixed.</li>
+    <li>Come back here: the after scan is a separate, real run of the same engine.</li>
+    <li>Paste either sample into the scanner to reproduce the score in front of the jury.</li>
+  </ol>
+</section>
+{% endblock %}

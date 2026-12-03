@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}AccessCheck - Website Accessibility Checker{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-mark" aria-hidden="true">A</span>
+        <span class="brand-text">AccessCheck<small>Website Accessibility Checker</small></span>
+      </a>
+      <nav aria-label="Main">
+        <a href="{{ url_for('index') }}" {% if active == 'scan' %}class="active" aria-current="page"{% endif %}>Scan a page</a>
+        <a href="{{ url_for('demo_page') }}" {% if active == 'demo' %}class="active" aria-current="page"{% endif %}>Before / after demo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="alert {{ 'alert-error' if category == 'error' else '' }}" role="alert">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="wrap site-footer">
+    <p>Built for <strong>RBU-HK-24 &middot; Website Accessibility Checker</strong> (Rayat Bahra University &times; Sunstone).
+       Automated checks follow WCAG 2.2 A/AA rules and never replace manual testing.</p>
+  </footer>
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

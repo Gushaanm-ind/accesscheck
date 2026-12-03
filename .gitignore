@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Freebuff / chat attachments
+.freebuff/
+.cloud-attachments/
+
+# macOS
+.DS_Store
+
+# Bundled third-party file, fetched with one command (see GUIDE.md)
+static/vendor/axe.min.js
