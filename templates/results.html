@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+
+{% macro element_card(element) %}
+<li class="element">
+  <div class="element-head">
+    <code class="location">{{ element.location or 'document' }}</code>
+    {% if element.ratio is defined and element.ratio %}
+      <span class="ratio">contrast {{ element.ratio }}:1 <span class="muted">/ needs {{ element.required }}:1</span></span>
+    {% endif %}
+  </div>
+  {% if element.foreground is defined and element.foreground %}
+  <div class="swatches">
+    <span class="swatch" style="background: {{ element.foreground }}"></span>
+    <code>{{ element.foreground }}</code>
+    <span class="muted">on</span>
+    <span class="swatch" style="background: {{ element.background }}"></span>
+    <code>{{ element.background }}</code>
+    {% if element.font_size %}<span class="muted">&middot; {{ element.font_size }}px {{ 'large text' if element.large else 'normal text' }}</span>{% endif %}
+  </div>
+  {% endif %}
+  <pre class="snippet">{{ element.snippet or '(no markup captured)' }}</pre>
+  {% if element.text is defined and element.text %}<p class="element-text">Text: &ldquo;{{ element.text }}&rdquo;</p>{% endif %}
+  {% if element.note %}<p class="element-note">{{ element.note }}</p>{% endif %}
+  {% if element.suggestion %}<p class="element-fix"><strong>Suggestion:</strong> {{ element.suggestion }}</p>{% endif %}
+</li>
+{% endmacro %}
+
+{% block content %}
+<section class="report-head">
+  <div>
+    <p class="eyebrow">Scan report</p>
+    <h1 class="report-title">{{ result.title or result.source }}</h1>
+    {% if result.source and result.source != result.title and not result.fix_meta %}
+    <p class="muted small source-line">{{ result.source }}</p>
+    {% endif %}
+    <p class="muted">Analysed {{ result.analyzed_at }} &middot; {{ result.stats.elements }} elements &middot;
+      {{ result.engine.label }}{% if result.duration_ms %} &middot; {{ (result.duration_ms / 1000)|round(1) }} s{% endif %}</p>
+    {% if result.url_meta %}
+    <p class="muted small">Fetched HTTP {{ result.url_meta.status }} &middot;
+      {{ (result.url_meta.bytes / 1024)|round(1) }} KB{% if result.url_meta.truncated %} (cut at the 2 MB limit){% endif %}</p>
+    {% endif %}
+  </div>
+  <div class="report-actions">
+    <a class="btn btn-ghost" href="{{ url_for('index') }}">Scan another page</a>
+    <a class="btn btn-primary" href="{{ url_for('demo_page') }}">Before / after demo</a>
+  </div>
+</section>
+
+<div class="dashboard">
+  <section class="card score-card" aria-labelledby="score-title">
+    <h2 id="score-title">Accessibility score</h2>
+    {% set circumference = 326.7 %}
+    <div class="ring-wrap">
+      <svg class="ring" viewBox="0 0 120 120" role="img"
+           aria-label="Score {{ result.score }} out of 100, {{ result.grade.label }}">
+        <circle class="ring-track" cx="60" cy="60" r="52"></circle>
+        <circle class="ring-value tone-{{ result.grade.tone }}" cx="60" cy="60" r="52"
+                stroke-dasharray="{{ (result.score / 100 * circumference)|round(1) }} {{ circumference }}"></circle>
+      </svg>
+      <div class="ring-label"><strong>{{ result.score }}</strong><span>/100</span></div>
+    </div>
+    <p class="grade tone-{{ result.grade.tone }}">{{ result.grade.label }}</p>
+    <p class="muted small">{{ result.grade.note }}</p>
+    <p class="tiny">{{ result.checks_passed }} of {{ result.checks_run }} automated checks passed &middot;
+      {{ result.issue_elements }} finding{{ '' if result.issue_elements == 1 else 's' }} across {{ result.applicable_elements }} element checks.</p>
+  </section>
+
+  <section class="card" aria-labelledby="severity-title">
+    <h2 id="severity-title">Findings by severity</h2>
+    <ul class="severity-list">
+      <li><span class="chip sev-critical">Critical</span><strong>{{ result.severity_counts.critical }}</strong><span class="muted">must fix</span></li>
+      <li><span class="chip sev-serious">Serious</span><strong>{{ result.severity_counts.serious }}</strong><span class="muted">blocks users</span></li>
+      <li><span class="chip sev-moderate">Moderate</span><strong>{{ result.severity_counts.moderate }}</strong><span class="muted">confuses users</span></li>
+      <li><span class="chip sev-minor">Minor</span><strong>{{ result.severity_counts.minor }}</strong><span class="muted">polish</span></li>
+    </ul>
+    <p class="muted small">{{ result.issue_rules }} distinct rule{{ '' if result.issue_rules == 1 else 's' }} triggered.</p>
+  </section>
+</div>
+
+<section class="card" aria-labelledby="categories-title">
+  <h2 id="categories-title">Category results</h2>
+  <ul class="category-list">
+    {% for category in result.categories %}
+    <li>
+      <div class="category-head">
+        <span>{{ category.label }}</span>
+        <span class="muted small">
+          {% if category.score is not none %}weight {{ category.weight }} &middot; {{ category.failed }} finding{{ '' if category.failed == 1 else 's' }} in {{ category.applicable }} element checks
+          {% else %}not applicable to this page{% endif %}
+        </span>
+        <strong>{% if category.score is not none %}{{ category.score }}<small>/100</small>{% else %}&ndash;{% endif %}</strong>
+      </div>
+      <div class="bar"><span class="bar-fill tone-{{ 'good' if category.score is not none and category.score >= 90 else ('fair' if category.score is not none and category.score >= 75 else 'bad') }}"
+        style="width: {{ category.score if category.score is not none else 0 }}%"></span></div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if result.issues %}
+<section class="card" aria-labelledby="priority-title">
+  <h2 id="priority-title">Fix these first</h2>
+  <p class="muted small">Ordered by severity, then by how many elements are affected.</p>
+  <ol class="priority">
+    {% for issue in result.issues[:5] %}
+    <li>
+      <span class="chip sev-{{ issue.severity }}">{{ issue.severity_label }}</span>
+      <div>
+        <strong>{{ issue.title }}</strong>
+        <p class="muted small">{{ issue.count }} element{{ '' if issue.count == 1 else 's' }} &middot; {{ issue.category_label }} &middot; {{ issue.wcag }}</p>
+      </div>
+      <span class="impact">impact {{ issue.impact }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% else %}
+<section class="card empty-state">
+  <h2>No automated findings</h2>
+  <p class="muted">Every built-in rule passed on this page. That is a strong start, not proof of
+    accessibility: test with a keyboard, a screen reader and real users.</p>
+</section>
+{% endif %}
+
+{% if result.fix_meta %}
+<section class="card fix-banner" aria-labelledby="fixed-title">
+  <h2 id="fixed-title">This is an auto-fixed copy</h2>
+  <p class="muted">Started from <strong>{{ result.fix_meta.source }}</strong> at
+    {{ result.fix_meta.score_before }}/100. {{ result.fix_meta.applied|length }} automatic
+    fix{{ '' if result.fix_meta.applied|length == 1 else 'es' }} applied; the score below is a new scan of the corrected HTML.</p>
+  <ul class="plain small">
+    {% for item in result.fix_meta.applied %}
+    <li><span class="tick" aria-hidden="true">&#10003;</span>{{ item.title }}
+      <span class="muted">({{ item.count }})</span>
+      {% if item.review %}<span class="chip sev-minor">check the generated text</span>{% endif %}
+      {% if item.examples %}
+      <ul class="examples">
+        {% for example in item.examples %}<li>{{ example }}</li>{% endfor %}
+      </ul>
+      {% endif %}</li>
+    {% endfor %}
+  </ul>
+  <div class="form-actions">
+    <a class="btn btn-primary" href="{{ url_for('download_fixed', scan_id=scan_id) }}">Download fixed HTML</a>
+    <button type="button" class="btn btn-ghost" data-copy-fixed data-source="{{ url_for('download_fixed', scan_id=scan_id) }}">
+      Copy fixed HTML
+    </button>
+    <a class="btn btn-ghost" href="{{ url_for('index') }}">Scan another page</a>
+  </div>
+</section>
+{% endif %}
+
+{% if fixable_rules %}
+<section class="card" aria-labelledby="autofix-title">
+  <h2 id="autofix-title">Suggestion fixes and download</h2>
+  <p class="muted small">Tick the fixes to apply. The app writes a corrected copy of your HTML,
+    scans that copy again and gives you the file to download. Alt text, labels and colours are
+    generated mechanically, so they are a correct starting point - read the wording before you publish.</p>
+  <form method="post" action="{{ url_for('apply_fixes', scan_id=scan_id) }}">
+    <ul class="fix-list">
+      {% for issue in result.issues %}
+        {% if issue.rule in fixable_rules %}
+        <li>
+          <label for="fix-{{ issue.rule }}">
+            <input type="checkbox" id="fix-{{ issue.rule }}" name="rule" value="{{ issue.rule }}" checked>
+            <span>{{ issue.title }}</span>
+            <span class="muted small">{{ issue.count }} element{{ '' if issue.count == 1 else 's' }}</span>
+            {% if issue.rule in review_rules %}<span class="chip sev-minor">check the text</span>{% endif %}
+          </label>
+        </li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Apply fixes and re-scan</button>
+      <a class="btn btn-ghost" href="{{ url_for('download_fixed', scan_id=scan_id) }}">Download fixed HTML</a>
+      <button type="button" class="btn btn-ghost" data-copy-fixed data-source="{{ url_for('download_fixed', scan_id=scan_id) }}">
+        Copy fixed HTML
+      </button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+{% if result.issues %}
+<section class="card filter-card" aria-labelledby="filter-title">
+  <h2 id="filter-title">Findings</h2>
+  <p class="muted small" id="filter-summary">
+    Showing <strong><span id="visible-count">{{ result.issues|length }}</span></strong> of
+    {{ result.issues|length }} rule groups. Filtering only hides rows; the score above is unchanged.
+  </p>
+  <div class="filter-bar" role="group" aria-label="Filter findings by severity">
+    <button type="button" class="filter-chip is-active" data-filter="all" aria-pressed="true">
+      All <span>{{ result.issues|length }}</span>
+    </button>
+    {% for key, label in [('critical', 'Critical'), ('serious', 'Serious'), ('moderate', 'Moderate'), ('minor', 'Minor')] %}
+    {% set group = result.issues|selectattr('severity', 'equalto', key)|list %}
+    <button type="button" class="filter-chip" data-filter="{{ key }}" aria-pressed="false">
+      <span class="chip sev-{{ key }}">{{ label }}</span> <span>{{ group|length }}</span>
+    </button>
+    {% endfor %}
+    <button type="button" class="filter-chip filter-toggle" data-action="expand" aria-pressed="false">
+      Expand all
+    </button>
+  </div>
+  <p class="muted small" id="filter-empty" hidden>No findings with that severity on this page.</p>
+</section>
+{% endif %}
+
+{% for category in result.categories %}
+  {% set cat_issues = result.issues|selectattr('category', 'equalto', category.key)|list %}
+  {% if cat_issues %}
+  <section class="card issue-section" data-issue-section aria-labelledby="cat-{{ category.key }}">
+    <h2 id="cat-{{ category.key }}">{{ category.label }}</h2>
+    <p class="muted small">{{ cat_issues|length }} issue{{ '' if cat_issues|length == 1 else 's' }} in this category.
+      Expand a row for the affected elements, the reason and the corrected code.</p>
+
+    {% for issue in cat_issues %}
+    <details class="issue" data-severity="{{ issue.severity }}" data-rule="{{ issue.rule }}">
+      <summary>
+        <span class="chip sev-{{ issue.severity }}">{{ issue.severity_label }}</span>
+        <span class="issue-title">{{ issue.title }}</span>
+        <span class="count">{{ issue.count }}</span>
+        {% if fixable_rules and issue.rule in fixable_rules %}<span class="chip fix-chip">auto-fix</span>{% endif %}
+        <span class="wcag">{{ issue.wcag }}</span>
+      </summary>
+      <div class="issue-body">
+        <p class="why"><strong>Why it matters.</strong> {{ issue.why }}</p>
+        <div class="fix-block">
+          <h4>How to fix it</h4>
+          <p>{{ issue.fix }}</p>
+          {% if issue.after %}
+          <div class="code-pair">
+            {% if issue.before %}
+            <div>
+              <span class="code-label bad">Before</span>
+              <pre class="code">{{ issue.before }}</pre>
+            </div>
+            {% endif %}
+            <div>
+              <span class="code-label good">Corrected</span>
+              <pre class="code">{{ issue.after }}</pre>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        <h4>Affected elements <span class="muted small">({{ issue.count }}{% if issue.truncated %}, showing first {{ issue.elements|length }}{% endif %})</span></h4>
+        <ul class="element-list">
+          {% for element in issue.elements %}{{ element_card(element) }}{% endfor %}
+        </ul>
+        <p class="tiny">Source: {{ issue.source }}. Affected on this page: {{ issue.count }} element{{ '' if issue.count == 1 else 's' }}.</p>
+      </div>
+    </details>
+    {% endfor %}
+  </section>
+  {% endif %}
+{% endfor %}
+
+<div class="dashboard">
+  <section class="card" aria-labelledby="passed-title">
+    <h2 id="passed-title">Checks that passed</h2>
+    {% if result.passed_rules %}
+    <ul class="plain">
+      {% for item in result.passed_rules %}<li><span class="tick" aria-hidden="true">&#10003;</span>{{ item.title }}</li>{% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No rule passed cleanly on this page.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="na-title">
+    <h2 id="na-title">Not applicable here</h2>
+    {% if result.not_applicable %}
+    <ul class="plain muted">
+      {% for item in result.not_applicable %}<li>{{ item.title }}</li>{% endfor %}
+    </ul>
+    <p class="tiny">These rules found nothing to test (no images, no tables and so on), so they are
+      left out of the score instead of counting as passes.</p>
+    {% else %}
+    <p class="muted">Every rule applied to this page.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card" aria-labelledby="method-title">
+  <h2 id="method-title">How this score was calculated</h2>
+  <ol class="method">
+    <li>Each rule is scored on the share of applicable elements that pass:
+      <code>score = 100 &times; (applicable &minus; flagged) / applicable</code>.</li>
+    <li>A category score is the average of its rule scores. Categories are weighted:
+      images 25, contrast 25, forms 20, headings 15, document semantics 15.</li>
+    <li>The overall score is the weighted average, rounded to a whole number. Rules with nothing
+      to test are excluded, so an empty page cannot earn free points.</li>
+    <li>Priorities are ordered by severity (critical, serious, moderate, minor) and then by the
+      number of affected elements. The impact figure is severity weight &times; affected elements.</li>
+  </ol>
+
+  <h3>WCAG criteria exercised by this scan</h3>
+  <ul class="tags">
+    {% for criterion in result.criteria %}<li>{{ criterion }}</li>{% endfor %}
+  </ul>
+
+  <h3>What this scan cannot tell you</h3>
+  <ul class="limitations">
+    {% for limitation in result.limitations %}<li>{{ limitation }}</li>{% endfor %}
+  </ul>
+</section>
+
+<section class="card" aria-labelledby="preview-title">
+  <h2 id="preview-title">Preview of the analysed page</h2>
+  <iframe id="result-preview" class="tall" title="Rendered preview of the analysed HTML" sandbox></iframe>
+  <p class="hint">Rendered in a sandbox with scripts disabled, exactly like the scanner's input.</p>
+</section>
+
+<script type="application/json" id="page-source">{{ result.html|tojson }}</script>
+{% endblock %}
